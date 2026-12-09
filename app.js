@@ -279,7 +279,7 @@ function renderTimer() {
     hint.append(noProjects ? 'No projects yet — ' : 'No subprojects yet — ');
     hint.appendChild(el('a', {
       href: '#',
-      text: noProjects ? 'create one in the Projects tab' : 'add one with + Sub in the Projects tab',
+      text: noProjects ? 'create one in the Projects tab' : 'add one with the + button in the Projects tab',
       onclick: ev => { ev.preventDefault(); switchTab('projects'); },
     }));
     hint.append('.');
@@ -869,12 +869,13 @@ function projectRow(p) {
   }));
   if (!p.archived && !sub) {
     row.appendChild(el('button', {
-      class: 'btn-ghost', text: '+ Sub', title: `Add a subproject to ${p.name}`,
+      class: 'btn-ghost btn-small btn-plus', text: '+', title: `Add a subproject to ${p.name}`,
+      'aria-label': `Add a subproject to ${p.name}`,
       onclick: () => { addingSubFor = addingSubFor === p.id ? null : p.id; renderProjects(); },
     }));
   }
   row.appendChild(el('button', {
-    class: 'btn-ghost', text: p.archived ? 'Restore' : 'Archive',
+    class: 'btn-ghost btn-small', text: p.archived ? 'Restore' : 'Archive',
     onclick: () => {
       const val = !p.archived;
       p.archived = val;

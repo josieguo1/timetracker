@@ -33,6 +33,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Stop iOS Safari from inflating text in some rows (text autosizing). */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   margin: 0;
@@ -144,6 +146,8 @@ button { font: inherit; cursor: pointer; }
   font-weight: 500;
 }
 .btn-ghost:hover { background: var(--ghost-hover); color: var(--text-primary); }
+.btn-ghost.btn-small { padding: 4px 10px; font-size: 13px; line-height: 19px; }
+.btn-ghost.btn-plus { font-size: 17px; padding: 4px 9px; }
 .btn-ghost.btn-danger { color: var(--danger); }
 .btn-ghost.btn-danger:hover { color: var(--danger); }
 
