@@ -493,6 +493,8 @@ function createDatePicker(ms, label) {
   return { el: wrap, get: () => sel };
 }
 
+const BIN_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
 function entryEditRow(e, p) {
   const isRunning = e.end === null;
   const datePicker = createDatePicker(e.start, 'Entry date');
@@ -531,16 +533,33 @@ function entryEditRow(e, p) {
     renderTimer();
   };
   const cancel = () => { editingEntryId = null; renderTimer(); };
+  const remove = async () => {
+    if (!isRunning && !(await confirmDialog('Delete this entry?'))) return;
+    editingEntryId = null;
+    state.entries = state.entries.filter(x => x.id !== e.id);
+    saveState();
+    renderTimer();
+  };
+  const deleteBtn = el('button', {
+    class: 'btn-ghost btn-small btn-danger btn-bin', title: 'Delete entry', 'aria-label': 'Delete entry',
+    onclick: remove,
+  });
+  deleteBtn.innerHTML = BIN_ICON;
 
   return el('div', { class: 'entry editing' }, [
     el('span', { class: 'swatch', style: { background: p ? displayColor(p.color) : 'var(--gridline)' } }),
     el('span', { class: 'entry-name', text: p ? projectLabel(p) : 'Deleted project' }),
-    datePicker.el,
-    startPicker.el,
-    el('span', { class: 'entry-range', text: '–' }),
-    isRunning ? el('span', { class: 'entry-range', text: 'now' }) : endPicker.el,
-    el('button', { class: 'btn-primary', text: 'Save', onclick: save }),
-    el('button', { class: 'btn-ghost', text: 'Cancel', onclick: cancel }),
+    el('div', { class: 'entry-edit-times' }, [
+      datePicker.el,
+      startPicker.el,
+      el('span', { class: 'entry-range', text: '–' }),
+      isRunning ? el('span', { class: 'entry-range', text: 'now' }) : endPicker.el,
+    ]),
+    el('div', { class: 'edit-actions' }, [
+      el('button', { class: 'btn-primary btn-small', text: 'Save', onclick: save }),
+      el('button', { class: 'btn-ghost btn-small', text: 'Cancel', onclick: cancel }),
+      deleteBtn,
+    ]),
     errEl,
   ]);
 }
@@ -590,15 +609,6 @@ function renderEntryList() {
       row.appendChild(el('button', {
         class: 'btn-icon', title: 'Edit times', 'aria-label': 'Edit start and end time', text: '✎',
         onclick: () => { editingEntryId = e.id; renderTimer(); },
-      }));
-      row.appendChild(el('button', {
-        class: 'btn-icon danger', title: 'Delete entry', 'aria-label': 'Delete entry', text: '✕',
-        onclick: async () => {
-          if (!isRunning && !(await confirmDialog('Delete this entry?'))) return;
-          state.entries = state.entries.filter(x => x.id !== e.id);
-          saveState();
-          renderTimer();
-        },
       }));
       group.appendChild(row);
     }
@@ -852,6 +862,13 @@ function subAddForm(parent) {
   ]);
 }
 
+function setArchived(p, val) {
+  p.archived = val;
+  for (const c of childrenOf(p.id)) c.archived = val; // cascade to subprojects
+  saveState();
+  renderProjects();
+}
+
 function projectRow(p) {
   if (editingProjectId === p.id) return projectEditRow(p);
 
@@ -874,19 +891,12 @@ function projectRow(p) {
       onclick: () => { addingSubFor = addingSubFor === p.id ? null : p.id; renderProjects(); },
     }));
   }
-  row.appendChild(el('button', {
-    class: 'btn-ghost btn-small', text: p.archived ? 'Restore' : 'Archive',
-    onclick: () => {
-      const val = !p.archived;
-      p.archived = val;
-      for (const c of childrenOf(p.id)) c.archived = val; // cascade to subprojects
-      saveState();
-      renderProjects();
-    },
-  }));
   if (p.archived) {
     row.appendChild(el('button', {
-      class: 'btn-ghost btn-danger', 'aria-label': `Delete ${p.name}`, text: 'Delete',
+      class: 'btn-ghost btn-small', text: 'Restore', onclick: () => setArchived(p, false),
+    }));
+    row.appendChild(el('button', {
+      class: 'btn-ghost btn-small btn-danger', 'aria-label': `Delete ${p.name}`, text: 'Delete',
       onclick: async () => {
         const ids = [p.id, ...childrenOf(p.id).map(c => c.id)];
         const n = state.entries.filter(e => ids.includes(e.projectId)).length;
@@ -924,10 +934,17 @@ function projectEditRow(p) {
   };
 
   const card = el('div', { class: 'card', style: { marginBottom: '6px' } }, [
-    el('div', { class: 'form-row' }, [
+    el('div', { class: 'form-row project-edit' }, [
       nameInput,
-      el('button', { class: 'btn-primary', text: 'Save', onclick: save }),
-      el('button', { class: 'btn-ghost', text: 'Cancel', onclick: () => { editingProjectId = null; renderProjects(); } }),
+      el('div', { class: 'edit-actions' }, [
+        el('button', { class: 'btn-primary btn-small', text: 'Save', onclick: save }),
+        el('button', { class: 'btn-ghost btn-small', text: 'Cancel', onclick: () => { editingProjectId = null; renderProjects(); } }),
+        // Archived projects have Restore on their row instead.
+        p.archived ? null : el('button', {
+          class: 'btn-ghost btn-small', text: 'Archive',
+          onclick: () => { editingProjectId = null; setArchived(p, true); },
+        }),
+      ]),
     ]),
     swatchRow,
   ]);
