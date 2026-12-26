@@ -925,6 +925,35 @@ async function deleteProject(p) {
   renderProjects();
 }
 
+// Active projects that p can swap places with: its parent's other subprojects,
+// or the other top-level projects.
+function orderSiblings(p) {
+  return state.projects.filter(x => !x.archived && (isSub(p) ? x.parentId === p.parentId : isTopLevel(x)));
+}
+
+// Swap a project with its neighbouring sibling (dir −1 = up, +1 = down).
+// Order within state.projects drives lists, dropdowns, and chart stacking.
+function moveProject(p, dir) {
+  const sibs = orderSiblings(p);
+  const other = sibs[sibs.indexOf(p) + dir];
+  if (!other) return;
+  const i = state.projects.indexOf(p);
+  const j = state.projects.indexOf(other);
+  state.projects[i] = other;
+  state.projects[j] = p;
+  saveState();
+  renderProjects();
+}
+
+function orderArrows(p) {
+  const sibs = orderSiblings(p);
+  const up = el('button', { class: 'btn-icon', text: '▲', title: 'Move up', 'aria-label': `Move ${p.name} up`, onclick: () => moveProject(p, -1) });
+  const down = el('button', { class: 'btn-icon', text: '▼', title: 'Move down', 'aria-label': `Move ${p.name} down`, onclick: () => moveProject(p, 1) });
+  up.disabled = sibs[0] === p;
+  down.disabled = sibs[sibs.length - 1] === p;
+  return el('span', { class: 'order-arrows' }, [up, down]);
+}
+
 function projectRow(p) {
   if (editingProjectId === p.id) return projectEditRow(p);
 
@@ -935,6 +964,7 @@ function projectRow(p) {
     el('span', { class: 'swatch', style: { background: displayColor(p.color) } }),
     el('span', { class: 'name', text: p.archived ? projectLabel(p) : p.name }),
     el('span', { class: 'total', text: fmtDur(sub ? projectTotal(p.id) : projectTotalRollup(p)) }),
+    p.archived ? null : orderArrows(p),
   ]);
   row.appendChild(el('button', {
     class: 'btn-icon', title: 'Edit', 'aria-label': `Edit ${p.name}`, text: '✎',
@@ -1528,23 +1558,7 @@ document.addEventListener('pointerdown', ev => {
 
 /* ============================ Settings tab ============================ */
 
-/* ---------- Project Order ---------- */
-
-// Swap a project with its neighbouring sibling (dir −1 = up, +1 = down).
-// Order within state.projects drives lists, dropdowns, and chart stacking.
-function moveProject(p, dir) {
-  const sibs = state.projects.filter(x => !x.archived
-    && (isSub(p) ? x.parentId === p.parentId : isTopLevel(x) && !x.archived));
-  const idx = sibs.indexOf(p);
-  const other = sibs[idx + dir];
-  if (!other) return;
-  const i = state.projects.indexOf(p);
-  const j = state.projects.indexOf(other);
-  state.projects[i] = other;
-  state.projects[j] = p;
-  saveState();
-  renderSettings();
-}
+/* ---------- Theme Colour ---------- */
 
 function renderThemePicker() {
   const container = $('#theme-wheel');
@@ -1566,35 +1580,9 @@ function renderThemePicker() {
 
 function renderSettings() {
   renderThemePicker();
-  const wrap = $('#order-list');
-  wrap.textContent = '';
-  const active = state.projects.filter(x => !x.archived);
-  const tops = active.filter(isTopLevel);
-  if (tops.length === 0) {
-    wrap.appendChild(el('div', { class: 'empty', text: 'No active projects.' }));
-    return;
-  }
-  const rowFor = (p, sibs) => {
-    const idx = sibs.indexOf(p);
-    const up = el('button', { class: 'btn-icon', text: '▲', 'aria-label': `Move ${p.name} up`, onclick: () => moveProject(p, -1) });
-    const down = el('button', { class: 'btn-icon', text: '▼', 'aria-label': `Move ${p.name} down`, onclick: () => moveProject(p, 1) });
-    up.disabled = idx === 0;
-    down.disabled = idx === sibs.length - 1;
-    return el('div', { class: 'order-row' + (isSub(p) ? ' sub' : '') }, [
-      el('span', { class: 'swatch', style: { background: displayColor(p.color) } }),
-      el('span', { class: 'name', text: p.name }),
-      up,
-      down,
-    ]);
-  };
-  for (const p of tops) {
-    wrap.appendChild(rowFor(p, tops));
-    const subs = active.filter(x => x.parentId === p.id);
-    for (const c of subs) wrap.appendChild(rowFor(c, subs));
-  }
 }
 
-/* ---------- Backup & Export ---------- */
+/* ---------- Backup ---------- */
 
 function downloadBlob(name, blob) {
   const a = document.createElement('a');
@@ -1731,61 +1719,6 @@ function sheetXml(rows, extra = '') {
   });
   return out + '</sheetData>' + extra + '</worksheet>';
 }
-
-function exportExcel() {
-  const rows = [['Date', 'Project', 'Subproject', 'Start', 'End', 'Duration (Hours)']];
-  const done = state.entries.filter(e => e.end !== null).sort((a, b) => a.start - b.start);
-  for (const e of done) {
-    const p = projectById(e.projectId);
-    const parent = p && p.parentId ? projectById(p.parentId) : null;
-    const d = new Date(e.start);
-    rows.push([
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
-      parent ? parent.name : (p ? p.name : 'Deleted project'),
-      parent && p ? p.name : '',
-      fmtTime(e.start),
-      fmtTime(e.end),
-      Math.round(((e.end - e.start) / MS_HOUR) * 100) / 100,
-    ]);
-  }
-  const files = [
-    {
-      name: '[Content_Types].xml',
-      text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-        + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-        + '<Default Extension="xml" ContentType="application/xml"/>'
-        + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-        + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        + '</Types>',
-    },
-    {
-      name: '_rels/.rels',
-      text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-        + '</Relationships>',
-    },
-    {
-      name: 'xl/workbook.xml',
-      text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        + '<sheets><sheet name="Time Tracking" sheetId="1" r:id="rId1"/></sheets>'
-        + '</workbook>',
-    },
-    {
-      name: 'xl/_rels/workbook.xml.rels',
-      text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        + '</Relationships>',
-    },
-    { name: 'xl/worksheets/sheet1.xml', text: sheetXml(rows) },
-  ];
-  downloadBlob(`time-tracking-${todayStamp()}.xlsx`, makeZip(files));
-}
-
-$('#export-excel').addEventListener('click', exportExcel);
 
 /* ----- Report view export: data table + native stacked Excel chart ----- */
 

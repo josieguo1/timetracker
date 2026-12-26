@@ -380,7 +380,10 @@ input[type="text"]:focus, select:focus {
 .entry-dur { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; }
 /* Let the pencil's tap area overlap the padding instead of making rows taller. */
 .entry > .btn-icon,
-.project-row > .btn-icon { margin: -5px 0; }
+.project-row .btn-icon { margin: -5px 0; }
+.order-arrows { display: flex; flex: none; margin-right: -8px; }
+.order-arrows .btn-icon { font-size: 12px; padding: 5px 7px; }
+.order-arrows .btn-icon:disabled { opacity: 0.3; cursor: default; }
 .entry.editing { flex-wrap: wrap; gap: 3px 10px; }
 .entry.editing .entry-name { flex: 1 1 140px; font-size: 14px; }
 .entry-edit-times { display: flex; align-items: center; gap: 2px; margin-left: -4px; }
@@ -710,31 +713,8 @@ input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
 .bd-dur { font-weight: 600; min-width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---------- Settings tab ---------- */
-.settings-hint {
-  color: var(--text-muted);
-  font-size: 13px;
-  margin: 0 0 14px;
-}
 .bg-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.order-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 2px;
-}
-.order-row + .order-row { border-top: 1px solid var(--gridline); }
-.order-row .name {
-  flex: 1;
-  font-weight: 550;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.order-row.sub { padding-left: 26px; }
-.order-row .btn-icon { font-size: 12px; }
-.order-row .btn-icon:disabled { opacity: 0.3; cursor: default; }
 .bg-choose { display: inline-block; cursor: pointer; }
 .settings-error {
   color: var(--danger);
