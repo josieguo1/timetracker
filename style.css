@@ -151,7 +151,7 @@ button { font: inherit; cursor: pointer; }
 .btn-bin { display: inline-flex; align-items: center; }
 .btn-bin svg { height: 19px; }
 .edit-actions { display: flex; align-items: center; gap: 6px; }
-.btn-ghost.btn-plus { font-size: 17px; padding: 4px 9px; }
+.btn-plus { font-size: 17px; padding: 4px 9px; }
 .btn-ghost.btn-danger { color: var(--danger); }
 .btn-ghost.btn-danger:hover { color: var(--danger); }
 
@@ -300,11 +300,21 @@ input[type="text"]:focus, select:focus {
 .dp-day.dim { color: var(--text-muted); opacity: 0.55; }
 
 /* ---------- Timer tab ---------- */
-.timer-card { padding: 20px; }
+.timer-card { padding: 12px 14px; }
+/* These fields sit in a white block already, so they have no box. */
+.timer-card select,
+#project-name,
+.project-edit input { background: none; border: none; padding: 4px 0; }
+.timer-card select { font-weight: 550; }
+.timer-card select:focus,
+#project-name:focus,
+.project-edit input:focus { outline: none; }
+#project-form .form-row { align-items: center; }
+#panel-projects .card { padding: 10px 12px; }
 .timer-controls {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 6px 14px;
   flex-wrap: wrap;
 }
 .project-select-wrap {
@@ -317,13 +327,14 @@ input[type="text"]:focus, select:focus {
 .project-select-wrap select { flex: 1; min-width: 0; }
 .timer-clock {
   font-size: 32px;
+  line-height: 1.2;
   font-weight: 650;
   min-width: 130px;
   text-align: right;
   letter-spacing: 0.01em;
 }
 .timer-hint {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   color: var(--text-muted);
   font-size: 13px;
 }
@@ -351,24 +362,26 @@ input[type="text"]:focus, select:focus {
   display: flex;
   align-items: center;
   gap: 10px;
+  line-height: 1.25;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 6px;
+  padding: 6px 10px;
+  margin-bottom: 4px;
 }
 .entry-main {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
 }
 .entry-name { font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry-range { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .entry-dur { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; }
-.entry.running .entry-dur { color: var(--accent); }
-.entry.editing { flex-wrap: wrap; gap: 6px 10px; }
+/* Let the pencil's tap area overlap the padding instead of making rows taller. */
+.entry > .btn-icon,
+.project-row > .btn-icon { margin: -5px 0; }
+.entry.editing { flex-wrap: wrap; gap: 3px 10px; }
 .entry.editing .entry-name { flex: 1 1 140px; font-size: 14px; }
 .entry-edit-times { display: flex; align-items: center; gap: 2px; margin-left: -4px; }
 /* The date sits at the row's left edge on phones; keep its calendar on screen. */
@@ -391,7 +404,7 @@ input[type="text"]:focus, select:focus {
 .form-row { display: flex; gap: 10px; }
 .form-row input { flex: 1; min-width: 0; }
 .project-edit { flex-wrap: wrap; align-items: center; }
-.project-edit input { flex: 1 1 180px; height: 29px; padding: 0 10px; }
+.project-edit input { flex: 1 1 180px; height: 29px; font-weight: 550; }
 
 .swatch-row {
   display: flex;
@@ -482,11 +495,12 @@ input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
   display: flex;
   align-items: center;
   gap: 10px;
+  line-height: 1.25;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 6px;
+  padding: 6px 10px;
+  margin-bottom: 4px;
 }
 .project-row .name { font-weight: 550; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-row .total { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -508,6 +522,7 @@ input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
   padding: 8px;
 }
 .color-row { display: flex; gap: 3px; }
+.color-default { margin-top: 8px; }
 .color-row + .color-row { margin-top: 3px; }
 .color-cell {
   width: 17px;
@@ -538,8 +553,10 @@ input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
 .seg button {
   background: none;
   border: none;
-  padding: 7px 12px;
+  padding: 4px 10px;
   color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 19px;
   font-weight: 500;
 }
 .seg button + button { border-left: 1px solid var(--border); }
@@ -558,8 +575,8 @@ input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
   background: none;
   border: 1px solid var(--border);
   border-radius: 8px;
-  width: 30px;
-  height: 30px;
+  width: 29px;
+  height: 29px;
   color: var(--text-secondary);
   font-size: 16px;
   line-height: 1;

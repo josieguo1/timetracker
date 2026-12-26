@@ -48,6 +48,32 @@ function displayColor(hex) {
   return hex;
 }
 
+/* ---------- Theme colour ---------- */
+
+const DEFAULT_THEME = '#456b1f';
+
+function themeColor() {
+  const c = state.settings.themeColor;
+  return /^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_THEME;
+}
+
+// White text where it reads clearly on the colour, dark text otherwise.
+function inkFor(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (luminance + 0.05) >= 3 ? '#ffffff' : '#0b0b0b';
+}
+
+function applyTheme() {
+  const accent = displayColor(themeColor());
+  document.documentElement.style.setProperty('--accent', accent);
+  document.documentElement.style.setProperty('--accent-ink', inkFor(accent));
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', accent);
+}
+
 function defaultState() {
   return {
     projects: [],  // {id, name, color, archived, createdAt}
@@ -279,7 +305,7 @@ function renderTimer() {
     hint.append(noProjects ? 'No projects yet — ' : 'No subprojects yet — ');
     hint.appendChild(el('a', {
       href: '#',
-      text: noProjects ? 'create one in the Projects tab' : 'add one with the + button in the Projects tab',
+      text: noProjects ? 'create one in the Projects tab' : 'edit a project in the Projects tab and press + to add one',
       onclick: ev => { ev.preventDefault(); switchTab('projects'); },
     }));
     hint.append('.');
@@ -383,6 +409,9 @@ function createTimePicker(ms, label) {
     // The value resting at the column's centre is the selection. (No rAF
     // here — browsers pause animation frames in background tabs.)
     colEl.addEventListener('scroll', () => {
+      // Closing mid-spin hides the column, which snaps its scroll to 0 and fires
+      // one last event. Ignore it so the chosen time is kept.
+      if (pop.hidden) return;
       const i = Math.round(colEl.scrollTop / TP_ITEM_H);
       setIdx(i, false);
       if (REPS > 1 && (i < len * 2 || i >= (REPS - 2) * len)) {
@@ -495,11 +524,16 @@ function createDatePicker(ms, label) {
 
 const BIN_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 
+function binButton(label, onclick) {
+  const btn = el('button', { class: 'btn-ghost btn-small btn-danger btn-bin', title: label, 'aria-label': label, onclick });
+  btn.innerHTML = BIN_ICON;
+  return btn;
+}
+
 function entryEditRow(e, p) {
-  const isRunning = e.end === null;
   const datePicker = createDatePicker(e.start, 'Entry date');
   const startPicker = createTimePicker(e.start, 'Start time');
-  const endPicker = isRunning ? null : createTimePicker(e.end, 'End time');
+  const endPicker = createTimePicker(e.end, 'End time');
   const errEl = el('div', { class: 'entry-error', role: 'alert' });
 
   const save = () => {
@@ -509,42 +543,29 @@ function entryEditRow(e, p) {
     const startDay = new Date(day);
     startDay.setHours(s.h, s.m, 0, 0);
     const newStart = startDay.getTime();
-    if (isRunning) {
-      if (newStart > Date.now()) {
-        errEl.textContent = 'Invalid entry — the start time can’t be in the future.';
-        return;
-      }
-      e.start = newStart;
-    } else {
-      // Both times stay within the chosen day — no midnight rollover.
-      const en = endPicker.get();
-      const endDay = new Date(day);
-      endDay.setHours(en.h, en.m, 0, 0);
-      const newEnd = endDay.getTime();
-      if (newEnd <= newStart) {
-        errEl.textContent = 'Invalid entry — the end time must be after the start time.';
-        return;
-      }
-      e.start = newStart;
-      e.end = newEnd;
+    // Both times stay within the chosen day — no midnight rollover.
+    const en = endPicker.get();
+    const endDay = new Date(day);
+    endDay.setHours(en.h, en.m, 0, 0);
+    const newEnd = endDay.getTime();
+    if (newEnd <= newStart) {
+      errEl.textContent = 'Invalid entry — the end time must be after the start time.';
+      return;
     }
+    e.start = newStart;
+    e.end = newEnd;
     editingEntryId = null;
     saveState();
     renderTimer();
   };
   const cancel = () => { editingEntryId = null; renderTimer(); };
   const remove = async () => {
-    if (!isRunning && !(await confirmDialog('Delete this entry?'))) return;
+    if (!(await confirmDialog('Delete this entry?'))) return;
     editingEntryId = null;
     state.entries = state.entries.filter(x => x.id !== e.id);
     saveState();
     renderTimer();
   };
-  const deleteBtn = el('button', {
-    class: 'btn-ghost btn-small btn-danger btn-bin', title: 'Delete entry', 'aria-label': 'Delete entry',
-    onclick: remove,
-  });
-  deleteBtn.innerHTML = BIN_ICON;
 
   return el('div', { class: 'entry editing' }, [
     el('span', { class: 'swatch', style: { background: p ? displayColor(p.color) : 'var(--gridline)' } }),
@@ -553,12 +574,12 @@ function entryEditRow(e, p) {
       datePicker.el,
       startPicker.el,
       el('span', { class: 'entry-range', text: '–' }),
-      isRunning ? el('span', { class: 'entry-range', text: 'now' }) : endPicker.el,
+      endPicker.el,
     ]),
     el('div', { class: 'edit-actions' }, [
       el('button', { class: 'btn-primary btn-small', text: 'Save', onclick: save }),
       el('button', { class: 'btn-ghost btn-small', text: 'Cancel', onclick: cancel }),
-      deleteBtn,
+      binButton('Delete entry', remove),
     ]),
     errEl,
   ]);
@@ -582,8 +603,11 @@ function renderEntryList() {
   const days = [...byDay.keys()].sort((a, b) => b - a);
 
   for (const day of days) {
-    const entries = byDay.get(day).sort((a, b) => b.start - a.start);
-    const total = entries.reduce((sum, e) => sum + entryDuration(e), 0);
+    const dayEntries = byDay.get(day);
+    const total = dayEntries.reduce((sum, e) => sum + entryDuration(e), 0);
+    // The entry being tracked shows in the timer card only, until it's stopped.
+    const entries = dayEntries.filter(e => e.end !== null).sort((a, b) => b.start - a.start);
+    if (entries.length === 0) continue;
 
     const group = el('div', { class: 'day-group' });
     group.appendChild(el('div', { class: 'day-head' }, [
@@ -597,14 +621,13 @@ function renderEntryList() {
         group.appendChild(entryEditRow(e, p));
         continue;
       }
-      const isRunning = e.end === null;
-      const row = el('div', { class: 'entry' + (isRunning ? ' running' : '') }, [
+      const row = el('div', { class: 'entry' }, [
         el('span', { class: 'swatch', style: { background: p ? displayColor(p.color) : 'var(--gridline)' } }),
         el('div', { class: 'entry-main' }, [
           el('span', { class: 'entry-name', text: p ? projectLabel(p) : 'Deleted project' }),
-          el('span', { class: 'entry-range', text: `${fmtTime(e.start)} – ${isRunning ? 'now' : fmtTime(e.end)}` }),
+          el('span', { class: 'entry-range', text: `${fmtTime(e.start)} – ${fmtTime(e.end)}` }),
         ]),
-        el('span', { class: 'entry-dur', 'data-entry': e.id, text: fmtDur(entryDuration(e)) }),
+        el('span', { class: 'entry-dur', text: fmtDur(entryDuration(e)) }),
       ]);
       row.appendChild(el('button', {
         class: 'btn-icon', title: 'Edit times', 'aria-label': 'Edit start and end time', text: '✎',
@@ -629,14 +652,12 @@ $('#timer-toggle').addEventListener('click', () => {
 
 $('#timer-project').addEventListener('change', updateTimerSwatch);
 
-// Live tick: update the clock, the running entry row and its day total.
+// Live tick: update the clock and the running entry's day total.
 setInterval(() => {
   const run = runningEntry();
   if (!run) return;
   updateClock();
   if (activeTab !== 'timer') return;
-  const durEl = document.querySelector(`[data-entry="${run.id}"]`);
-  if (durEl) durEl.textContent = fmtDur(entryDuration(run));
   const day = startOfDay(run.start);
   const dayEl = document.querySelector(`[data-day="${day}"]`);
   if (dayEl) {
@@ -656,7 +677,7 @@ function firstUnusedSlot() {
   return state.palette.length > 0 ? state.palette[0].light : DEFAULT_PALETTE[0].light;
 }
 
-let pickedColor = firstUnusedSlot();
+let pickedColor = null; // new project's colour; null = next unused preset
 let editingProjectId = null;
 
 // Shared editable swatch row: `palette` is a live array in state (the project
@@ -693,26 +714,7 @@ function buildSwatchRow(container, palette, selected, onPick) {
     container.appendChild(el('span', { class: 'swatch-wrap' }, [pick, del]));
   });
 
-  // Custom colour: an in-app grid panel that the circle toggles open and
-  // closed (the native OS picker can't be retracted programmatically).
-  const isOpen = container.dataset.customOpen === '1';
-  const customBtn = el('button', {
-    type: 'button',
-    class: 'swatch-pick swatch-custom',
-    title: 'Custom Colour',
-    'aria-label': 'Custom Colour',
-    'aria-expanded': String(isOpen),
-    onclick: () => {
-      container.dataset.customOpen = isOpen ? '' : '1';
-      onPick(selected);
-    },
-  });
-  customBtn.style.background = isCustom
-    ? selected
-    : 'conic-gradient(#e34948, #eda100, #1baf7a, #2a78d6, #4a3aa7, #e87ba4, #e34948)';
-  if (isCustom) customBtn.style.borderColor = 'var(--text-primary)';
-
-  // "+ Add Preset" sits permanently beside the circle; it saves whatever
+  // "+ Add Preset" sits permanently beside the wheel; it saves whatever
   // colour is currently selected.
   const addBtn = el('button', {
     type: 'button',
@@ -727,10 +729,41 @@ function buildSwatchRow(container, palette, selected, onPick) {
       onPick(v);
     },
   });
+  addColorWheel(container, {
+    selected, onPick, rerender: () => onPick(selected),
+    shown: isCustom ? selected : null, ring: isCustom, extras: [addBtn],
+  });
+}
 
-  const customWrap = el('span', { class: 'swatch-custom-wrap' }, [customBtn, addBtn]);
-  if (isOpen) customWrap.appendChild(buildColorPanel(selected, onPick));
-  container.appendChild(customWrap);
+const RAINBOW = 'conic-gradient(#e34948, #eda100, #1baf7a, #2a78d6, #4a3aa7, #e87ba4, #e34948)';
+
+// Adds the rainbow circle, which toggles an in-app colour grid open and closed
+// (the native OS picker can't be retracted programmatically). `shown` is the
+// colour that fills the circle, or null to keep it rainbow. `rerender` redraws
+// the container without picking anything. `footer` goes under the grid.
+function addColorWheel(container, { selected, onPick, rerender, shown = null, ring = false, label = 'Custom Colour', extras = [], footer = null }) {
+  const isOpen = container.dataset.customOpen === '1';
+  const wheel = el('button', {
+    type: 'button',
+    class: 'swatch-pick swatch-custom',
+    title: label,
+    'aria-label': label,
+    'aria-expanded': String(isOpen),
+    onclick: () => {
+      container.dataset.customOpen = isOpen ? '' : '1';
+      rerender();
+    },
+  });
+  wheel.style.background = shown || RAINBOW;
+  if (ring) wheel.style.borderColor = 'var(--text-primary)';
+
+  const wrap = el('span', { class: 'swatch-custom-wrap' }, [wheel, ...extras]);
+  if (isOpen) {
+    const panel = buildColorPanel(selected, onPick);
+    if (footer) panel.appendChild(footer);
+    wrap.appendChild(panel);
+  }
+  container.appendChild(wrap);
 
   // One outside-click listener per container; rebuilds replace it.
   if (container._customDoc) {
@@ -739,12 +772,12 @@ function buildSwatchRow(container, palette, selected, onPick) {
   }
   if (isOpen) {
     const onDoc = ev => {
-      if (customWrap.contains(ev.target)) return;
+      if (wrap.contains(ev.target)) return;
       document.removeEventListener('pointerdown', onDoc, true);
       container._customDoc = null;
       if (document.contains(container)) {
         container.dataset.customOpen = '';
-        onPick(selected);
+        rerender();
       }
     };
     container._customDoc = onDoc;
@@ -799,11 +832,18 @@ function projectTotalRollup(p) {
 
 let addingSubFor = null;
 
-function renderProjects() {
-  buildSwatchRow($('#swatch-row'), state.palette, pickedColor, color => {
-    pickedColor = color;
-    renderProjects();
+function renderNewProjectWheel() {
+  const container = $('#project-color');
+  container.textContent = '';
+  addColorWheel(container, {
+    selected: pickedColor, shown: pickedColor, label: 'Project colour',
+    onPick: color => { pickedColor = color; renderNewProjectWheel(); },
+    rerender: renderNewProjectWheel,
   });
+}
+
+function renderProjects() {
+  renderNewProjectWheel();
 
   const activeWrap = $('#project-list-active');
   const archivedWrap = $('#project-list-archived');
@@ -869,6 +909,22 @@ function setArchived(p, val) {
   renderProjects();
 }
 
+async function deleteProject(p) {
+  const ids = [p.id, ...childrenOf(p.id).map(c => c.id)];
+  const n = state.entries.filter(e => ids.includes(e.projectId)).length;
+  const subs = ids.length - 1;
+  const what = subs > 0 ? `"${p.name}" and its ${subs} ${subs === 1 ? 'subproject' : 'subprojects'}` : `"${p.name}"`;
+  const msg = n > 0
+    ? `Delete ${what} with ${n} tracked ${n === 1 ? 'entry' : 'entries'}? This cannot be undone.`
+    : `Delete ${what}?`;
+  if (!(await confirmDialog(msg))) return;
+  editingProjectId = null;
+  state.projects = state.projects.filter(x => !ids.includes(x.id));
+  state.entries = state.entries.filter(e => !ids.includes(e.projectId));
+  saveState();
+  renderProjects();
+}
+
 function projectRow(p) {
   if (editingProjectId === p.id) return projectEditRow(p);
 
@@ -884,44 +940,22 @@ function projectRow(p) {
     class: 'btn-icon', title: 'Edit', 'aria-label': `Edit ${p.name}`, text: '✎',
     onclick: () => { editingProjectId = p.id; renderProjects(); },
   }));
-  if (!p.archived && !sub) {
-    row.appendChild(el('button', {
-      class: 'btn-ghost btn-small btn-plus', text: '+', title: `Add a subproject to ${p.name}`,
-      'aria-label': `Add a subproject to ${p.name}`,
-      onclick: () => { addingSubFor = addingSubFor === p.id ? null : p.id; renderProjects(); },
-    }));
-  }
-  if (p.archived) {
-    row.appendChild(el('button', {
-      class: 'btn-ghost btn-small', text: 'Restore', onclick: () => setArchived(p, false),
-    }));
-    row.appendChild(el('button', {
-      class: 'btn-ghost btn-small btn-danger', 'aria-label': `Delete ${p.name}`, text: 'Delete',
-      onclick: async () => {
-        const ids = [p.id, ...childrenOf(p.id).map(c => c.id)];
-        const n = state.entries.filter(e => ids.includes(e.projectId)).length;
-        const subs = ids.length - 1;
-        const what = subs > 0 ? `"${p.name}" and its ${subs} ${subs === 1 ? 'subproject' : 'subprojects'}` : `"${p.name}"`;
-        const msg = n > 0
-          ? `Delete ${what} with ${n} tracked ${n === 1 ? 'entry' : 'entries'}? This cannot be undone.`
-          : `Delete ${what}?`;
-        if (!(await confirmDialog(msg))) return;
-        state.projects = state.projects.filter(x => !ids.includes(x.id));
-        state.entries = state.entries.filter(e => !ids.includes(e.projectId));
-        saveState();
-        renderProjects();
-      },
-    }));
-  }
   return row;
 }
 
 function projectEditRow(p) {
   let editColor = p.color;
   const nameInput = el('input', { type: 'text', value: p.name, maxlength: '60', 'aria-label': 'Project name' });
-  const swatchRow = el('div', { class: 'swatch-row', role: 'radiogroup', 'aria-label': 'Project colour' });
-  const rebuild = () => buildSwatchRow(swatchRow, state.palette, editColor, c => { editColor = c; rebuild(); });
-  rebuild();
+  const colorEl = el('span');
+  const drawColor = () => {
+    colorEl.textContent = '';
+    addColorWheel(colorEl, {
+      selected: editColor, shown: displayColor(editColor), label: 'Project colour',
+      onPick: c => { editColor = c; drawColor(); },
+      rerender: drawColor,
+    });
+  };
+  drawColor();
 
   const save = () => {
     const name = nameInput.value.trim();
@@ -935,18 +969,23 @@ function projectEditRow(p) {
 
   const card = el('div', { class: 'card', style: { marginBottom: '6px' } }, [
     el('div', { class: 'form-row project-edit' }, [
+      colorEl,
       nameInput,
       el('div', { class: 'edit-actions' }, [
-        el('button', { class: 'btn-primary btn-small', text: 'Save', onclick: save }),
-        el('button', { class: 'btn-ghost btn-small', text: 'Cancel', onclick: () => { editingProjectId = null; renderProjects(); } }),
-        // Archived projects have Restore on their row instead.
-        p.archived ? null : el('button', {
-          class: 'btn-ghost btn-small', text: 'Archive',
-          onclick: () => { editingProjectId = null; setArchived(p, true); },
+        p.archived || isSub(p) ? null : el('button', {
+          class: 'btn-ghost btn-small btn-plus', text: '+', title: `Add a subproject to ${p.name}`,
+          'aria-label': `Add a subproject to ${p.name}`,
+          onclick: () => { editingProjectId = null; addingSubFor = p.id; renderProjects(); },
         }),
+        p.archived ? binButton(`Delete ${p.name}`, () => deleteProject(p)) : null,
+        el('button', {
+          class: 'btn-ghost btn-small', text: p.archived ? 'Restore' : 'Archive',
+          onclick: () => { editingProjectId = null; setArchived(p, !p.archived); },
+        }),
+        el('button', { class: 'btn-ghost btn-small', text: 'Cancel', onclick: () => { editingProjectId = null; renderProjects(); } }),
+        el('button', { class: 'btn-primary btn-small', text: 'Save', onclick: save }),
       ]),
     ]),
-    swatchRow,
   ]);
   nameInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') save(); });
   return card;
@@ -957,10 +996,10 @@ $('#project-form').addEventListener('submit', ev => {
   const input = $('#project-name');
   const name = input.value.trim();
   if (!name) { input.focus(); return; }
-  state.projects.push({ id: uid(), name, color: pickedColor, archived: false, createdAt: Date.now() });
+  state.projects.push({ id: uid(), name, color: pickedColor || firstUnusedSlot(), archived: false, createdAt: Date.now() });
   saveState();
   input.value = '';
-  pickedColor = firstUnusedSlot();
+  pickedColor = null;
   renderProjects();
 });
 
@@ -1478,6 +1517,15 @@ function hideTooltip() {
   $('#tooltip').hidden = true;
 }
 
+// Touch screens don't blur a tapped bar when you tap somewhere that can't take
+// focus, so close the pop-up here. Blurring lets the same bar be tapped again.
+document.addEventListener('pointerdown', ev => {
+  if ($('#tooltip').hidden || ev.target.closest('.col-hit, .pie-slice')) return;
+  const focused = document.activeElement;
+  if (focused && focused.closest('.col-hit, .pie-slice')) focused.blur();
+  hideTooltip();
+}, true);
+
 /* ============================ Settings tab ============================ */
 
 /* ---------- Project Order ---------- */
@@ -1498,7 +1546,26 @@ function moveProject(p, dir) {
   renderSettings();
 }
 
+function renderThemePicker() {
+  const container = $('#theme-wheel');
+  container.textContent = '';
+  const pick = color => {
+    state.settings.themeColor = color;
+    saveState();
+    applyTheme();
+    renderThemePicker();
+  };
+  addColorWheel(container, {
+    selected: themeColor(), label: 'Theme colour', onPick: pick, rerender: renderThemePicker,
+    footer: el('button', {
+      type: 'button', class: 'btn-ghost btn-small color-default', text: 'Default Green',
+      onclick: () => pick(DEFAULT_THEME),
+    }),
+  });
+}
+
 function renderSettings() {
+  renderThemePicker();
   const wrap = $('#order-list');
   wrap.textContent = '';
   const active = state.projects.filter(x => !x.archived);
@@ -2115,7 +2182,7 @@ window.addEventListener('resize', () => {
   resizeTimer = setTimeout(renderReports, 150);
 });
 
-darkQuery.addEventListener('change', () => switchTab(activeTab));
+darkQuery.addEventListener('change', () => { applyTheme(); switchTab(activeTab); });
 
 /* ============================ Init ============================ */
 
@@ -2124,4 +2191,5 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode unavailable */ });
 }
 
+applyTheme();
 switchTab('timer');

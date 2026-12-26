@@ -33,7 +33,7 @@
             <select id="timer-project" aria-label="Project to track"></select>
           </div>
           <div class="timer-clock" id="timer-clock">0:00:00</div>
-          <button class="btn-primary" id="timer-toggle">Start</button>
+          <button class="btn-primary btn-small" id="timer-toggle">Start</button>
         </div>
         <p class="timer-hint" id="timer-hint"></p>
       </div>
@@ -45,10 +45,10 @@
       <div class="card">
         <form id="project-form" autocomplete="off">
           <div class="form-row">
+            <span id="project-color"></span>
             <input type="text" id="project-name" placeholder="New Project Name" maxlength="60" aria-label="Project name">
-            <button type="submit" class="btn-primary" id="project-submit">Add Project</button>
+            <button type="submit" class="btn-primary btn-small btn-plus" id="project-submit" title="Add project" aria-label="Add project">+</button>
           </div>
-          <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Project colour"></div>
         </form>
       </div>
       <h2 class="section-title">Active</h2>
@@ -75,7 +75,7 @@
           <span id="range-label"></span>
           <button id="range-next" aria-label="Next period">&#8250;</button>
         </div>
-        <button class="btn-ghost" id="set-default">Set as default view</button>
+        <button class="btn-ghost btn-small" id="set-default">Set as default view</button>
       </div>
       <div class="card">
         <h2 class="card-title" id="chart-heading"></h2>
@@ -98,15 +98,18 @@
     <section class="panel" id="panel-settings" role="tabpanel" hidden>
       <div class="card">
         <h2 class="card-title">Project Order</h2>
-        <p class="settings-hint">Sets the order projects appear in lists and charts. Subprojects move within their own project.</p>
         <div id="order-list"></div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Theme Colour</h2>
+        <div id="theme-wheel"></div>
       </div>
       <div class="card">
         <h2 class="card-title">Export Report</h2>
         <p class="settings-hint">Exports the view currently selected in the Reports tab — its period, bar size, and grouping — as an Excel worksheet with the tracked time per bar, totals, and a matching stacked chart.</p>
         <div class="bg-actions">
-          <button class="btn-ghost" id="export-report">Export Report to Excel</button>
-          <button class="btn-ghost" id="export-report-pdf">Export Report to PDF</button>
+          <button class="btn-ghost btn-small" id="export-report">Export Report to Excel</button>
+          <button class="btn-ghost btn-small" id="export-report-pdf">Export Report to PDF</button>
         </div>
         <p class="settings-error" id="report-error" role="alert"></p>
       </div>
@@ -114,9 +117,9 @@
         <h2 class="card-title">Backup &amp; Export</h2>
         <p class="settings-hint">Your data lives in this browser. Download a backup file and keep it in your iCloud Drive or Google Drive folder to have a copy in the cloud (this app's own folder is already in iCloud Drive). Restore replaces the app's data with a backup file. Export to Excel downloads every entry as an .xlsx worksheet.</p>
         <div class="bg-actions">
-          <button class="btn-ghost" id="backup-download">Download Backup</button>
-          <label class="btn-ghost bg-choose">Restore Backup<input type="file" accept=".json,application/json" id="backup-restore" hidden></label>
-          <button class="btn-ghost" id="export-excel">Export to Excel</button>
+          <button class="btn-ghost btn-small" id="backup-download">Download Backup</button>
+          <label class="btn-ghost btn-small bg-choose">Restore Backup<input type="file" accept=".json,application/json" id="backup-restore" hidden></label>
+          <button class="btn-ghost btn-small" id="export-excel">Export to Excel</button>
         </div>
         <p class="settings-error" id="backup-error" role="alert"></p>
       </div>
